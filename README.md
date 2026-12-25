@@ -7,11 +7,13 @@
 ## Overview
 
 This project models **daily trading volume** on the S&P 500 using 1,250 trading days
-from 2001 to 2005 (the ISLP *Smarket* dataset). It has two parts:
+from 2001 to 2005 (the ISLP *Smarket* dataset). It has three parts:
 
 1. **Checkpoint 1: linear regression.** Predict how many shares are traded on a given day.
 2. **Checkpoint 2: logistic regression.** Turn volume into a yes/no outcome (a
    *high-volume day* or not), and let model selection and regularization choose the predictors.
+3. **Checkpoint 3: tree-based methods.** Go back to predicting volume itself, using gradient
+   boosting, and compare it with a linear regression.
 
 ---
 
@@ -22,6 +24,9 @@ from 2001 to 2005 (the ISLP *Smarket* dataset). It has two parts:
 
 > **Checkpoint 2:** *Which factors predict whether a day is a high-volume trading day
 > (volume above the training-set median of 1.42 billion shares)?*
+
+> **Checkpoint 3:** *Does a tree-based model predict volume better than linear regression, and
+> do the same predictors matter?*
 
 ---
 
@@ -38,6 +43,8 @@ from 2001 to 2005 (the ISLP *Smarket* dataset). It has two parts:
 - **Predictive performance.** The linear model explains about **32%** of the variance in volume
   on held-out test data (test R² = 0.318). The lasso logistic model classifies **64%** of test
   days correctly (AUC = 0.71), compared with 49% for always guessing the most common class.
+- **Boosting predicts volume best.** Gradient boosting reaches a test R² of **0.52**, compared
+  with 0.42 for a linear regression on the same test set. `Year` is by far its most important predictor.
 
 ![Predicted volume vs. today's return](results/cp1_effect_plot_today_by_direction.png)
 
@@ -90,6 +97,31 @@ predictors predicts as well as using all 8.
 
 ---
 
+## Checkpoint 3 — Gradient Boosting
+
+**Outcome:** `Volume` in billions of shares, using the same train/test split and
+cross-validation folds as Checkpoint 2.
+
+**Model:** gradient boosting with learning rate 0.05 and tree depth 2. The number of trees
+(200) was chosen by 5-fold cross-validation.
+
+| Model | CV MSE | Test MSE | Test R² |
+|---|---|---|---|
+| **Gradient boosting** | **0.072** | **0.055** | **0.520** |
+| Linear regression | 0.080 | 0.066 | 0.423 |
+| Baseline (training mean) | — | 0.115 | 0.000 |
+
+The linear regression here isn't the Checkpoint 1 model described above. It predicts
+log(Volume) from Year, Direction and the size of the last five days' returns (|Lag1| to |Lag5|),
+while the model above uses Year, Direction, Today and Today².
+
+**What matters:** shuffling `Year` raises the test MSE by 0.140, compared with 0.010 or less for
+each lagged return. `Lag5` and `Direction` made no difference to the boosting model.
+
+![Test MSE by model](results/cp3_test_mse_comparison.png)
+
+---
+
 ## Limitations
 
 - **Time-series data, random split.** Days were split into train and test at random. Volume
@@ -107,6 +139,7 @@ predictors predicts as well as using all 8.
 ```
 ├── 01-Checkpoint1-LinearRegression.ipynb    # Checkpoint 1: multiple linear regression
 ├── 02-Checkpoint2-LogisticRegression.ipynb  # Checkpoint 2: logistic regression + lasso
+├── 03-Checkpoint3-TreeBasedMethods.ipynb    # Checkpoint 3: gradient boosting
 ├── data/
 │   ├── README.md                            # Dataset description and variable dictionary
 │   ├── 00-raw/                              # Original downloaded data (not committed)
@@ -129,7 +162,7 @@ python modules/get_data.py   # optional: the notebooks also load the data from i
 jupyter notebook
 ```
 
-Open the notebooks in order (`01-` then `02-`). They were built in Google Colab and also run
+Open the notebooks in order (`01-`, `02-`, `03-`). They were built in Google Colab and also run
 in Jupyter.
 
 ---
@@ -154,7 +187,7 @@ See [`data/README.md`](data/README.md) for the variable dictionary.
 
 - **Pandas / NumPy**: data wrangling
 - **statsmodels**: OLS regression, logistic regression, VIFs, diagnostics
-- **scikit-learn**: train/test split, stratified k-fold CV, lasso-penalized logistic regression, ROC/AUC
+- **scikit-learn**: train/test split, stratified k-fold CV, lasso-penalized logistic regression, ROC/AUC, gradient boosting
 - **Matplotlib**: visualizations
 
 ---
@@ -166,7 +199,7 @@ models on a shared dataset, train/test split, and set of CV folds.
 
 | Author | Contribution |
 |---|---|
-| **Katherine Chui** | Checkpoint 1 linear model (Year, Today, Today², Direction); Checkpoint 2 lasso model |
+| **Katherine Chui** | Checkpoint 1 linear model (Year, Today, Today², Direction); Checkpoint 2 lasso model; Checkpoint 3 gradient boosting model |
 | Monica | Checkpoint 2 forward stepwise model |
 | Shourya | Checkpoint 2 ridge model |
 
